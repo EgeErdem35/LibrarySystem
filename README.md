@@ -183,6 +183,26 @@ Uygulama varsayılan olarak şu adreste çalışır:
 http://localhost:8080
 ```
 
+## Web UI Kullanimi
+
+Uygulama calistiktan sonra web arayuzu su adresten acilir:
+
+```text
+http://localhost:8080/
+```
+
+UI uzerinden su islemler yapilabilir:
+
+- User olusturma
+- Admin veya user olarak login olma
+- Kitap katalogunu goruntuleme ve arama
+- User olarak kitap odunc alma ve iade etme
+- User'in kendi loan kayitlarini goruntuleme
+- Admin olarak yazar ve kitap ekleme
+- Admin olarak tum, aktif ve gecikmis loan kayitlarini goruntuleme
+
+Varsayilan admin kullanicisi uygulama acilisinda otomatik olusturulur. Admin bilgileri `src/main/resources/application.properties` icindeki `app.admin.*` alanlarindan degistirilebilir.
+
 ## API Response Formatı
 
 Tüm başarılı cevaplar şu formatta döner:
