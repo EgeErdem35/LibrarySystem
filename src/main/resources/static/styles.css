@@ -174,18 +174,6 @@ summary:focus-visible {
   padding: clamp(22px, 4vw, 54px);
 }
 
-.hero-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1.05fr) minmax(320px, .95fr);
-  gap: clamp(24px, 5vw, 70px);
-  align-items: center;
-  min-height: 540px;
-}
-
-.hero-copy {
-  max-width: 760px;
-}
-
 .eyebrow {
   margin: 0 0 10px;
   color: var(--red);
@@ -213,15 +201,7 @@ h3 {
   font-size: 1rem;
 }
 
-.hero-text {
-  max-width: 640px;
-  margin: 22px 0 0;
-  color: #343a36;
-  font-size: clamp(1rem, 1.4vw, 1.2rem);
-  line-height: 1.65;
-}
-
-.hero-actions,
+.quick-actions,
 .toolbar,
 .section-head,
 .segmented,
@@ -232,9 +212,9 @@ h3 {
   gap: 10px;
 }
 
-.hero-actions {
+.quick-actions {
   flex-wrap: wrap;
-  margin-top: 28px;
+  margin-bottom: 14px;
 }
 
 .primary-action,
@@ -291,30 +271,6 @@ h3 {
 
 .full {
   width: 100%;
-}
-
-.hero-visual {
-  position: relative;
-  border: 2px solid var(--ink);
-  background: var(--ink);
-  box-shadow: 12px 12px 0 var(--teal);
-}
-
-.hero-visual::before {
-  content: "";
-  position: absolute;
-  inset: -18px auto auto -18px;
-  width: 74%;
-  height: 70%;
-  border: 2px solid var(--red);
-  z-index: -1;
-}
-
-.hero-visual img {
-  display: block;
-  width: 100%;
-  aspect-ratio: 1.52;
-  object-fit: cover;
 }
 
 .status-rail {
@@ -723,7 +679,6 @@ code {
 }
 
 @media (max-width: 1060px) {
-  .hero-grid,
   .app-grid,
   .management-grid {
     grid-template-columns: 1fr;
@@ -733,9 +688,6 @@ code {
     position: static;
   }
 
-  .hero-grid {
-    min-height: auto;
-  }
 }
 
 @media (max-width: 760px) {
@@ -747,14 +699,14 @@ code {
 
   .nav-pills,
   .toolbar,
-  .hero-actions,
+  .quick-actions,
   .segmented {
     width: 100%;
   }
 
   .nav-pills a,
   .segmented button,
-  .hero-actions button {
+  .quick-actions button {
     flex: 1;
     text-align: center;
   }
