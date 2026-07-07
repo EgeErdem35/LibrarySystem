@@ -1,641 +1,189 @@
 # LibrarySystem
 
-LibrarySystem, Spring Boot ve PostgreSQL kullanılarak geliştirilmiş basit bir kütüphane REST API projesidir.
+LibrarySystem; Spring Boot, Spring Security, JWT ve PostgreSQL ile geliştirilmiş bir kütüphane REST API uygulamasıdır. Uygulama; yazar ve kitap yönetimi, kullanıcı kaydı, kimlik doğrulama, rol bazlı yetkilendirme ve ödünç alma işlemlerini destekler.
 
-Bu proje ile yazar ve kitap kayıtları üzerinde CRUD işlemleri yapılabilir. Her kitap bir yazara bağlıdır. Bir yazarın birden fazla kitabı olabilir.
-
-## Kullanılan Teknolojiler
+## Teknolojiler
 
 - Java 17
-- Maven
-- Spring Boot
+- Spring Boot 3.3
 - Spring Web
 - Spring Data JPA
-- PostgreSQL Driver
-- Validation
-- Docker
+- Spring Security ve JWT
+- Jakarta Validation
 - PostgreSQL
+- Maven
+- Docker Compose
+- Lombok
+- MapStruct
+- Springdoc OpenAPI / Swagger UI
 
-Bu projede Lombok kullanılmamıştır. Constructor, getter ve setter metotları elle yazılmıştır.
+> Proje Java 17 hedefler. Yerel geliştirme ve Maven komutları için JDK 17 veya JDK 21 kullanılması önerilir. Lombok ve MapStruct annotation processing ayarları Maven üzerinden yapılandırılmıştır.
 
-## Proje Yapısı
+## Mimari
+
+Uygulama katmanlı bir yapıya sahiptir:
+
+- `controller`: HTTP isteklerini karşılar ve API cevaplarını oluşturur.
+- `service`: İş kurallarını ve uygulama akışını yürütür.
+- `repository`: JPA üzerinden veritabanı işlemlerini gerçekleştirir.
+- `entity`: PostgreSQL tablolarını temsil eder.
+- `dto/request`: API'ye gelen ve doğrulanan istek modellerini içerir.
+- `dto/response`: API'den dönen veri modellerini içerir.
+- `mapper`: Entity ve DTO dönüşümlerini MapStruct ile gerçekleştirir.
+- `security`: JWT doğrulama ve erişim kurallarını yönetir.
+- `exception`: Uygulama hatalarını ve merkezi hata yönetimini içerir.
+- `config`: Başlangıç verileri ve OpenAPI yapılandırmasını içerir.
 
 ```text
-src
-└── main
-    ├── java
-    │   └── com
-    │       └── ege
-    │           └── librarysystem
-    │               ├── controller
-    │               ├── dto
-    │               ├── entity
-    │               ├── exception
-    │               ├── repository
-    │               ├── service
-    │               └── LibrarySystemApplication.java
-    └── resources
-        └── application.properties
+src/main/java/com/ege/librarysystem
+├── config
+├── controller
+├── dto
+│   ├── ApiResponse.java
+│   ├── request
+│   │   ├── AuthorRequest.java
+│   │   ├── BookRequest.java
+│   │   ├── LoginRequest.java
+│   │   └── RegisterRequest.java
+│   └── response
+│       ├── AuthorResponse.java
+│       ├── BookResponse.java
+│       ├── LoanResponse.java
+│       ├── LoginResponse.java
+│       └── UserResponse.java
+├── entity
+├── exception
+├── mapper
+├── repository
+├── security
+└── service
 ```
 
-Katmanların görevleri:
+## DTO ve Record Yapısı
 
-- `controller`: HTTP isteklerini karşılar.
-- `service`: İş kurallarını ve asıl uygulama mantığını içerir.
-- `repository`: Veritabanı işlemlerini yapar.
-- `entity`: Veritabanı tablolarını temsil eder.
-- `dto`: API'ye gelen ve API'den dönen veri modellerini tutar.
-- `exception`: Hata sınıflarını ve global hata yönetimini içerir.
+Request ve response DTO'ları Java `record` olarak tanımlanmıştır. Böylece veri taşıyan modeller:
 
-## Veritabanı Yapısı
+- Değiştirilemez (`immutable`) yapıdadır.
+- Setter içermez.
+- Constructor, accessor, `equals`, `hashCode` ve `toString` metotlarını otomatik kazanır.
+- Lombok anotasyonlarına ihtiyaç duymaz.
 
-Projede iki ana entity vardır:
+Örnek:
 
-### Author
+```java
+public record UserResponse(
+        Long id,
+        String name,
+        String email,
+        Role role
+) {
+}
+```
 
-Yazar bilgisini temsil eder.
+JPA entity'leri ise Hibernate'in proxy, boş constructor ve değişebilir alan ihtiyaçları nedeniyle normal sınıf olarak bırakılmıştır. Entity sınıflarında tekrar eden getter, setter ve constructor kodları için Lombok kullanılmaktadır.
 
-Alanlar:
+## DTO Mapping
 
-- `id`
-- `firstName`
-- `lastName`
-- `birthDate`
-- `nationality`
+Entity ve DTO dönüşümleri MapStruct mapper arayüzleriyle yapılır. Service katmanı iş kurallarına odaklanır; response nesnelerini oluşturma işi `mapper` paketindeki sınıflara devredilir.
 
-### Book
+Temel akış:
 
-Kitap bilgisini temsil eder.
+```text
+Entity -> MapStruct Mapper -> Response DTO -> Controller -> JSON
+```
 
-Alanlar:
+Kullanılan mapper'lar:
 
-- `id`
-- `title`
-- `publicationYear`
-- `category`
-- `available`
-- `pageCount`
-- `author`
+- `AuthorMapper`
+- `BookMapper`
+- `LoanMapper`
+- `UserMapper`
 
-## Entity İlişkisi
+MapStruct derleme zamanında normal Java implementasyonları üretir. Bu nedenle reflection kullanmadan, alan eşlemelerini compile-time kontrol ederek çalışır.
 
-Bir yazarın birden fazla kitabı olabilir.
+## Veri Modeli
+
+Uygulamanın temel entity'leri:
+
+- `Author`: Yazar bilgilerini tutar.
+- `Book`: Kitap bilgilerini ve bağlı olduğu yazarı tutar.
+- `User`: Kullanıcı, rol ve hesap durumunu tutar.
+- `Loan`: Kitap ödünç alma ve iade bilgilerini tutar.
+
+Temel ilişkiler:
 
 ```text
 Author 1 ---- * Book
+User   1 ---- * Loan
+Book   1 ---- * Loan
 ```
 
-Yani:
+## Kurulum
 
-- One Author can have many Books.
-- One Book belongs to only one Author.
-- `books` tablosunda foreign key olarak `author_id` tutulur.
+Gereksinimler:
 
-## Docker ile PostgreSQL Kullanımı
+- JDK 17 veya JDK 21
+- Maven
+- Docker ve Docker Compose
 
-Projede PostgreSQL'i Docker üzerinden çalıştırmak için `docker-compose.yml` dosyası vardır.
-
-PostgreSQL container'ını başlatmak için proje klasöründe şu komutu çalıştır:
+PostgreSQL'i başlatın:
 
 ```powershell
 docker compose up -d
 ```
 
-Çalışan container'ları görmek için:
-
-```powershell
-docker ps
-```
-
-Container adı:
-
-```text
-librarysystem-postgres
-```
-
-PostgreSQL portu:
-
-```text
-5432
-```
-
-Veritabanı adı:
-
-```text
-librarysystem
-```
-
-Container'ı durdurmak için:
-
-```powershell
-docker compose down
-```
-
-Veritabanı verilerini tamamen silmek için:
-
-```powershell
-docker compose down -v
-```
-
-Not: `docker-compose.yml` içindeki `POSTGRES_PASSWORD` değeri ile `application.properties` içindeki `spring.datasource.password` değeri aynı olmalıdır.
-
-## PostgreSQL Ayarları
-
-Veritabanı bağlantısı şu dosyadan yapılır:
-
-```text
-src/main/resources/application.properties
-```
-
-Örnek ayarlar:
-
-```properties
-spring.datasource.url=jdbc:postgresql://localhost:5432/librarysystem
-spring.datasource.username=postgres
-spring.datasource.password=your_password
-
-spring.jpa.hibernate.ddl-auto=update
-spring.jpa.show-sql=true
-spring.jpa.properties.hibernate.format_sql=true
-```
-
-`spring.jpa.hibernate.ddl-auto=update` ayarı sayesinde Spring Boot tabloları otomatik oluşturur veya günceller.
-
-Bu yüzden `authors` ve `books` tablolarını elle oluşturmak gerekmez.
-
-## Projeyi Çalıştırma
-
-Önce PostgreSQL container'ını başlat:
-
-```powershell
-docker compose up -d
-```
-
-Sonra Spring Boot uygulamasını çalıştır:
+Uygulamayı çalıştırın:
 
 ```powershell
 mvn spring-boot:run
 ```
 
-Uygulama varsayılan olarak şu adreste çalışır:
+Uygulama:
 
 ```text
 http://localhost:8080
 ```
 
-## Web UI Kullanimi
+Swagger UI:
 
-Uygulama calistiktan sonra web arayuzu su adresten acilir:
+```text
+http://localhost:8080/swagger-ui/index.html
+```
+
+Web arayüzü:
 
 ```text
 http://localhost:8080/
 ```
 
-UI uzerinden su islemler yapilabilir:
+## Veritabanı
 
-- User olusturma
-- Admin veya user olarak login olma
-- Kitap katalogunu goruntuleme ve arama
-- User olarak kitap odunc alma ve iade etme
-- User'in kendi loan kayitlarini goruntuleme
-- Admin olarak yazar ve kitap ekleme
-- Admin olarak tum, aktif ve gecikmis loan kayitlarini goruntuleme
-
-Varsayilan admin kullanicisi uygulama acilisinda otomatik olusturulur. Admin bilgileri `src/main/resources/application.properties` icindeki `app.admin.*` alanlarindan degistirilebilir.
-
-## API Response Formatı
-
-Tüm başarılı cevaplar şu formatta döner:
-
-```json
-{
-  "success": true,
-  "message": "Message text",
-  "data": {}
-}
-```
-
-Hatalı cevaplar da aynı yapıyı kullanır:
-
-```json
-{
-  "success": false,
-  "message": "Error message",
-  "data": null
-}
-```
-
-## Author Endpointleri
-
-### Yeni Yazar Ekleme
-
-```http
-POST /api/authors
-```
-
-Postman URL:
+Varsayılan PostgreSQL bağlantısı:
 
 ```text
-http://localhost:8080/api/authors
+Host: localhost
+Port: 5432
+Database: librarysystem
 ```
 
-Body:
+Bağlantı ve başlangıç kullanıcısı ayarları `src/main/resources/application.properties` dosyasında bulunur. `docker-compose.yml` ile `application.properties` içindeki kullanıcı adı ve parola değerleri birbiriyle uyumlu olmalıdır.
 
-```json
-{
-  "firstName": "Sabahattin",
-  "lastName": "Ali",
-  "birthDate": "1907-02-25",
-  "nationality": "Turkish"
-}
-```
+Hibernate `ddl-auto=update` ayarıyla tabloları uygulama başlangıcında oluşturur veya günceller.
 
-Başarılı cevap:
+## Kimlik Doğrulama ve Roller
 
-```json
-{
-  "success": true,
-  "message": "Author created successfully",
-  "data": {
-    "id": 1,
-    "firstName": "Sabahattin",
-    "lastName": "Ali",
-    "birthDate": "1907-02-25",
-    "nationality": "Turkish"
-  }
-}
-```
+Uygulama açılışında `application.properties` içindeki `app.admin.*` değerleri kullanılarak varsayılan admin hesabı oluşturulur.
 
-### Tüm Yazarları Listeleme
+Kullanıcı rolleri:
 
-```http
-GET /api/authors
-```
+- `ADMIN`: Yazar, kitap ve tüm ödünç kayıtlarını yönetir.
+- `USER`: Kitap ödünç alır, iade eder ve kendi kayıtlarını görüntüler.
 
-Postman URL:
-
-```text
-http://localhost:8080/api/authors
-```
-
-### ID ile Yazar Getirme
-
-```http
-GET /api/authors/{authorId}
-```
-
-Örnek:
-
-```text
-http://localhost:8080/api/authors/1
-```
-
-### Yazar Güncelleme
-
-```http
-PUT /api/authors/{authorId}
-```
-
-Örnek:
-
-```text
-http://localhost:8080/api/authors/1
-```
-
-Body:
-
-```json
-{
-  "firstName": "Sabahattin",
-  "lastName": "Ali",
-  "birthDate": "1907-02-25",
-  "nationality": "Turkey"
-}
-```
-
-### Yazar Silme
-
-```http
-DELETE /api/authors/{authorId}
-```
-
-Örnek:
-
-```text
-http://localhost:8080/api/authors/1
-```
-
-Önemli kural:
-
-Bir yazara ait kitap varsa yazar silinemez. Önce o yazara ait kitaplar silinmelidir.
-
-Bu durumda dönen hata:
-
-```json
-{
-  "success": false,
-  "message": "This author has books. Delete the books first.",
-  "data": null
-}
-```
-
-## Book Endpointleri
-
-### Yeni Kitap Ekleme
-
-```http
-POST /api/books
-```
-
-Postman URL:
-
-```text
-http://localhost:8080/api/books
-```
-
-Body:
-
-```json
-{
-  "title": "Kuyucaklı Yusuf",
-  "publicationYear": 1937,
-  "category": "Novel",
-  "available": true,
-  "pageCount": 220,
-  "authorId": 1
-}
-```
-
-Not: Kitap eklemek için önce bir yazar eklenmiş olmalıdır. `authorId`, var olan bir yazarın `id` değeridir.
-
-Başarılı cevap:
-
-```json
-{
-  "success": true,
-  "message": "Book created successfully",
-  "data": {
-    "id": 1,
-    "title": "Kuyucaklı Yusuf",
-    "publicationYear": 1937,
-    "category": "Novel",
-    "available": true,
-    "pageCount": 220,
-    "author": {
-      "id": 1,
-      "firstName": "Sabahattin",
-      "lastName": "Ali",
-      "birthDate": "1907-02-25",
-      "nationality": "Turkish"
-    }
-  }
-}
-```
-
-### Tüm Kitapları Listeleme
-
-```http
-GET /api/books
-```
-
-Postman URL:
-
-```text
-http://localhost:8080/api/books
-```
-
-### ID ile Kitap Getirme
-
-```http
-GET /api/books/{bookId}
-```
-
-Örnek:
-
-```text
-http://localhost:8080/api/books/1
-```
-
-### Kitap Güncelleme
-
-```http
-PUT /api/books/{bookId}
-```
-
-Örnek:
-
-```text
-http://localhost:8080/api/books/1
-```
-
-Body:
-
-```json
-{
-  "title": "Kuyucaklı Yusuf",
-  "publicationYear": 1937,
-  "category": "Classic Novel",
-  "available": false,
-  "pageCount": 230,
-  "authorId": 1
-}
-```
-
-### Kitap Silme
-
-```http
-DELETE /api/books/{bookId}
-```
-
-Örnek:
-
-```text
-http://localhost:8080/api/books/1
-```
-
-## Validation Kuralları
-
-### AuthorRequest
-
-- `firstName`: Boş olamaz.
-- `lastName`: Boş olamaz.
-- `birthDate`: Geçmiş bir tarih olmalıdır.
-- `nationality`: Boş olamaz.
-
-### BookRequest
-
-- `title`: Boş olamaz.
-- `publicationYear`: Boş olamaz ve negatif olamaz.
-- `category`: Boş olamaz.
-- `available`: İsteğe bağlıdır. Gönderilmezse `true` kabul edilir.
-- `pageCount`: Boş olamaz ve minimum 1 olmalıdır.
-- `authorId`: Boş olamaz.
-
-Validation hatası örneği:
-
-```json
-{
-  "success": false,
-  "message": "Validation failed",
-  "data": {
-    "title": "Title is required",
-    "pageCount": "Page count must be at least 1"
-  }
-}
-```
-
-## Hata Yönetimi
-
-Projede global hata yönetimi vardır.
-
-Kullanılan exception sınıfları:
-
-- `ResourceNotFoundException`
-- `BadRequestException`
-- `GlobalExceptionHandler`
-
-### Kayıt Bulunamazsa
-
-Örnek:
-
-```http
-GET /api/books/999
-```
-
-Dönen cevap:
-
-```json
-{
-  "success": false,
-  "message": "Book not found with id: 999",
-  "data": null
-}
-```
-
-HTTP status:
-
-```text
-404 Not Found
-```
-
-### Hatalı İstek
-
-Örnek:
-
-Bir yazara ait kitap varken yazarı silmeye çalışmak.
-
-HTTP status:
-
-```text
-400 Bad Request
-```
-
-## Postman ile Test Sırası
-
-Projeyi test etmek için önerilen sıra:
-
-1. PostgreSQL container'ını başlat.
-2. Spring Boot uygulamasını çalıştır.
-3. `POST /api/authors` ile yazar oluştur.
-4. Cevaptaki `data.id` değerini not al.
-5. `POST /api/books` ile kitap oluştururken `authorId` alanına bu değeri yaz.
-6. `GET /api/authors` ile yazarları listele.
-7. `GET /api/books` ile kitapları listele.
-8. `PUT /api/books/{bookId}` ile kitap güncelle.
-9. `DELETE /api/authors/{authorId}` deneyerek yazar silme kuralını test et.
-10. Önce kitabı sil, sonra yazarı sil.
-
-## Örnek Test Akışı
-
-Yazar ekle:
-
-```http
-POST http://localhost:8080/api/authors
-```
-
-Kitap ekle:
-
-```http
-POST http://localhost:8080/api/books
-```
-
-Tüm kitapları getir:
-
-```http
-GET http://localhost:8080/api/books
-```
-
-Kitabı sil:
-
-```http
-DELETE http://localhost:8080/api/books/1
-```
-
-Yazarı sil:
-
-```http
-DELETE http://localhost:8080/api/authors/1
-```
-
-## Faydalı Komutlar
-
-Projeyi derlemek:
-
-```powershell
-mvn clean compile
-```
-
-Projeyi çalıştırmak:
-
-```powershell
-mvn spring-boot:run
-```
-
-Docker PostgreSQL'i başlatmak:
-
-```powershell
-docker compose up -d
-```
-
-Docker PostgreSQL'i durdurmak:
-
-```powershell
-docker compose down
-```
-
-Logları görmek:
-
-```powershell
-docker logs librarysystem-postgres
-```
-
-## Kısa Özet
-
-Bu proje ile:
-
-- Yazar eklenebilir, listelenebilir, güncellenebilir ve silinebilir.
-- Kitap eklenebilir, listelenebilir, güncellenebilir ve silinebilir.
-- Her kitap bir yazara bağlanır.
-- Kitabı olan yazar silinemez.
-- API cevapları standart `ApiResponse` formatında döner.
-- Hatalar merkezi olarak yönetilir.
-- PostgreSQL Docker üzerinden çalıştırılabilir.
-
-## Auth, JWT ve Odunc Alma Akisi
-
-Uygulama acilista varsayilan bir admin kullanicisi olusturur:
-
-```text
-email: admin@mail.com
-password: 123456
-```
-
-Bu degerler `src/main/resources/application.properties` icindeki `app.admin.*` alanlarindan degistirilebilir.
-
-### User kaydi
+### Kullanıcı Kaydı
 
 ```http
 POST /api/auth/register
+Content-Type: application/json
 ```
 
 ```json
@@ -646,68 +194,159 @@ POST /api/auth/register
 }
 ```
 
-### Login
-
-Admin ve user ayni endpoint ile giris yapar:
+### Giriş
 
 ```http
 POST /api/auth/login
+Content-Type: application/json
 ```
 
 ```json
 {
-  "email": "admin@mail.com",
+  "email": "user@mail.com",
   "password": "123456"
 }
 ```
 
-Basarili cevapta `data.token` alanindaki JWT degeri sonraki korumali isteklerde su header ile gonderilir:
+Başarılı girişte dönen JWT, korumalı isteklerde şu başlıkla gönderilir:
 
 ```http
-Authorization: Bearer jwt-token
+Authorization: Bearer <jwt-token>
 ```
 
-Swagger UI icinde de `Authorize` butonuna `Bearer jwt-token` formatinda girilebilir.
+## API Cevap Formatı
 
-### Yetki kurallari
+Tüm endpointler standart `ApiResponse<T>` record'unu kullanır.
 
-Herkese acik endpointler:
+Başarılı cevap:
 
-```text
-GET /api/books
-GET /api/books/{bookId}
-GET /api/authors
-GET /api/authors/{authorId}
-POST /api/auth/login
-POST /api/auth/register
+```json
+{
+  "success": true,
+  "message": "Books retrieved successfully",
+  "data": []
+}
 ```
 
-Sadece `ADMIN`:
+Hatalı cevap:
+
+```json
+{
+  "success": false,
+  "message": "Book not found with id: 999",
+  "data": null
+}
+```
+
+Validation hatalarında `data`, alan bazlı hata mesajlarını içerir:
+
+```json
+{
+  "success": false,
+  "message": "Validation failed",
+  "data": {
+    "title": "Title is required"
+  }
+}
+```
+
+## Endpointler
+
+### Herkese Açık
 
 ```text
-POST /api/books
-PUT /api/books/{bookId}
-DELETE /api/books/{bookId}
-POST /api/authors
-PUT /api/authors/{authorId}
+POST   /api/auth/register
+POST   /api/auth/login
+GET    /api/books
+GET    /api/books/{bookId}
+GET    /api/authors
+GET    /api/authors/{authorId}
+```
+
+### Yalnızca ADMIN
+
+```text
+POST   /api/authors
+PUT    /api/authors/{authorId}
 DELETE /api/authors/{authorId}
-GET /api/admin/loans
-GET /api/admin/loans/active
-GET /api/admin/loans/overdue
+
+POST   /api/books
+PUT    /api/books/{bookId}
+DELETE /api/books/{bookId}
+
+GET    /api/admin/loans
+GET    /api/admin/loans/active
+GET    /api/admin/loans/overdue
 ```
 
-Sadece `USER`:
+### Yalnızca USER
 
 ```text
 POST /api/books/{bookId}/borrow
 POST /api/books/{bookId}/return
-GET /api/users/me/loans
+GET  /api/users/me/loans
 ```
 
-### Odunc alma kurallari
+## İş Kuralları
 
-- Kitap `available = true` olmalidir.
-- User ayni kitabi aktif olarak zaten almamis olmalidir.
-- User ayni anda en fazla 3 aktif kitap alabilir.
-- User'in gecikmis teslimi varsa yeni kitap alamaz.
-- Varsayilan teslim suresi 14 gundur.
+- Bir kitap yalnızca bir yazara bağlıdır.
+- Kitabı bulunan bir yazar silinemez.
+- Yalnızca müsait kitaplar ödünç alınabilir.
+- Kullanıcı aynı kitabı eş zamanlı olarak birden fazla kez ödünç alamaz.
+- Bir kullanıcı aynı anda en fazla üç aktif kitap alabilir.
+- Gecikmiş teslimi bulunan kullanıcı yeni kitap alamaz.
+- Varsayılan ödünç süresi 14 gündür.
+
+## Validation Kuralları
+
+`AuthorRequest`:
+
+- `firstName` ve `lastName` boş olamaz.
+- `birthDate` geçmiş bir tarih olmalıdır.
+- `nationality` boş olamaz.
+
+`BookRequest`:
+
+- `title` ve `category` boş olamaz.
+- `publicationYear` negatif olamaz.
+- `pageCount` en az 1 olmalıdır.
+- `authorId` boş olamaz.
+- `available` gönderilmezse service katmanında `true` kabul edilir.
+
+`RegisterRequest` ve `LoginRequest`:
+
+- E-posta geçerli formatta olmalıdır.
+- Parola boş olamaz.
+- Kayıt parolası en az 6 karakter olmalıdır.
+
+## Faydalı Komutlar
+
+Projeyi temizleyip test etmek:
+
+```powershell
+mvn clean test
+```
+
+Projeyi derlemek:
+
+```powershell
+mvn clean compile
+```
+
+PostgreSQL'i başlatmak:
+
+```powershell
+docker compose up -d
+```
+
+PostgreSQL'i durdurmak:
+
+```powershell
+docker compose down
+```
+
+PostgreSQL verilerini de silmek:
+
+```powershell
+docker compose down -v
+```

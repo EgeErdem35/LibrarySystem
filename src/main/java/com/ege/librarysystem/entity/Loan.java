@@ -10,11 +10,19 @@ import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
+import lombok.AllArgsConstructor;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
 
 import java.time.LocalDateTime;
 
 @Entity
 @Table(name = "loans")
+@Getter
+@Setter
+@NoArgsConstructor
+@AllArgsConstructor
 public class Loan {
 
     @Id
@@ -41,73 +49,4 @@ public class Loan {
     @Column(nullable = false)
     private LoanStatus status = LoanStatus.ACTIVE;
 
-    public Loan() {
-    }
-
-    public Loan(Long id, User user, Book book, LocalDateTime borrowedAt, LocalDateTime dueDate,
-                LocalDateTime returnedAt, LoanStatus status) {
-        this.id = id;
-        this.user = user;
-        this.book = book;
-        this.borrowedAt = borrowedAt;
-        this.dueDate = dueDate;
-        this.returnedAt = returnedAt;
-        this.status = status;
-    }
-
-    public Long getId() {
-        return id;
-    }
-
-    public void setId(Long id) {
-        this.id = id;
-    }
-
-    public User getUser() {
-        return user;
-    }
-
-    public void setUser(User user) {
-        this.user = user;
-    }
-
-    public Book getBook() {
-        return book;
-    }
-
-    public void setBook(Book book) {
-        this.book = book;
-    }
-
-    public LocalDateTime getBorrowedAt() {
-        return borrowedAt;
-    }
-
-    public void setBorrowedAt(LocalDateTime borrowedAt) {
-        this.borrowedAt = borrowedAt;
-    }
-
-    public LocalDateTime getDueDate() {
-        return dueDate;
-    }
-
-    public void setDueDate(LocalDateTime dueDate) {
-        this.dueDate = dueDate;
-    }
-
-    public LocalDateTime getReturnedAt() {
-        return returnedAt;
-    }
-
-    public void setReturnedAt(LocalDateTime returnedAt) {
-        this.returnedAt = returnedAt;
-    }
-
-    public LoanStatus getStatus() {
-        return status;
-    }
-
-    public void setStatus(LoanStatus status) {
-        this.status = status;
-    }
 }

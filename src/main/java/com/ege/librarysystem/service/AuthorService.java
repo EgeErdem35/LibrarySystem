@@ -1,61 +1,56 @@
 package com.ege.librarysystem.service;
 
-import com.ege.librarysystem.dto.AuthorRequest;
-import com.ege.librarysystem.dto.AuthorResponse;
+import com.ege.librarysystem.dto.request.AuthorRequest;
+import com.ege.librarysystem.dto.response.AuthorResponse;
 import com.ege.librarysystem.entity.Author;
 import com.ege.librarysystem.exception.BadRequestException;
 import com.ege.librarysystem.exception.ResourceNotFoundException;
+import com.ege.librarysystem.mapper.AuthorMapper;
 import com.ege.librarysystem.repository.AuthorRepository;
 import com.ege.librarysystem.repository.BookRepository;
+import lombok.RequiredArgsConstructor;
+import org.springframework.lang.NonNull;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
 
 @Service
+@RequiredArgsConstructor
 public class AuthorService {
 
     private final AuthorRepository authorRepository;
     private final BookRepository bookRepository;
+    private final AuthorMapper authorMapper;
 
-    public AuthorService(AuthorRepository authorRepository, BookRepository bookRepository) {
-        this.authorRepository = authorRepository;
-        this.bookRepository = bookRepository;
-    }
-
-    // Gelen AuthorRequest DTO'sunu Author entity'sine çevirir ve veritabanına kaydeder.
-    public AuthorResponse createAuthor(AuthorRequest request) {
+    public AuthorResponse createAuthor(@NonNull AuthorRequest request) {
         Author author = new Author();
-        updateAuthorFields(author, request);
+        authorMapper.updateEntityFromRequest(request, author);
 
         Author savedAuthor = authorRepository.save(author);
-        return mapToResponse(savedAuthor);
+        return authorMapper.toResponse(savedAuthor);
     }
 
-    // Veritabanındaki tüm yazarları getirir ve response DTO listesine çevirir.
     public List<AuthorResponse> getAllAuthors() {
         return authorRepository.findAll()
                 .stream()
-                .map(this::mapToResponse)
+                .map(authorMapper::toResponse)
                 .toList();
     }
 
-    // ID ile tek bir yazarı bulur. Yazar yoksa ResourceNotFoundException fırlatır.
-    public AuthorResponse getAuthorById(Long authorId) {
+    public AuthorResponse getAuthorById(@NonNull Long authorId) {
         Author author = findAuthorById(authorId);
-        return mapToResponse(author);
+        return authorMapper.toResponse(author);
     }
 
-    // ID ile bulunan yazarın bilgilerini gelen request'e göre günceller.
-    public AuthorResponse updateAuthor(Long authorId, AuthorRequest request) {
+    public AuthorResponse updateAuthor(@NonNull Long authorId, @NonNull AuthorRequest request) {
         Author author = findAuthorById(authorId);
-        updateAuthorFields(author, request);
+        authorMapper.updateEntityFromRequest(request, author);
 
         Author updatedAuthor = authorRepository.save(author);
-        return mapToResponse(updatedAuthor);
+        return authorMapper.toResponse(updatedAuthor);
     }
 
-    // Yazara ait kitap yoksa yazarı siler. Kitap varsa silme işlemine izin vermez.
-    public void deleteAuthor(Long authorId) {
+    public void deleteAuthor(@NonNull Long authorId) {
         Author author = findAuthorById(authorId);
 
         if (bookRepository.existsByAuthorId(authorId)) {
@@ -65,28 +60,9 @@ public class AuthorService {
         authorRepository.delete(author);
     }
 
-    // Ortak kullanılan yazar bulma metodudur. Bulamazsa 404'e çevrilecek exception fırlatır.
-    private Author findAuthorById(Long authorId) {
+    @NonNull
+    private Author findAuthorById(@NonNull Long authorId) {
         return authorRepository.findById(authorId)
                 .orElseThrow(() -> new ResourceNotFoundException("Author not found with id: " + authorId));
-    }
-
-    // Request DTO içindeki alanları Author entity'sine aktarır.
-    private void updateAuthorFields(Author author, AuthorRequest request) {
-        author.setFirstName(request.getFirstName());
-        author.setLastName(request.getLastName());
-        author.setBirthDate(request.getBirthDate());
-        author.setNationality(request.getNationality());
-    }
-
-    // Author entity'sini controller'da döneceğimiz AuthorResponse DTO'suna çevirir.
-    private AuthorResponse mapToResponse(Author author) {
-        return new AuthorResponse(
-                author.getId(),
-                author.getFirstName(),
-                author.getLastName(),
-                author.getBirthDate(),
-                author.getNationality()
-        );
     }
 }

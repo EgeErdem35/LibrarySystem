@@ -1,8 +1,9 @@
 package com.ege.librarysystem.controller;
 
 import com.ege.librarysystem.dto.ApiResponse;
-import com.ege.librarysystem.dto.LoanResponse;
+import com.ege.librarysystem.dto.response.LoanResponse;
 import com.ege.librarysystem.service.LoanService;
+import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.core.userdetails.UserDetails;
@@ -14,13 +15,10 @@ import java.util.List;
 
 @RestController
 @RequestMapping("/api/users")
+@RequiredArgsConstructor
 public class UserController {
 
     private final LoanService loanService;
-
-    public UserController(LoanService loanService) {
-        this.loanService = loanService;
-    }
 
     @GetMapping("/me/loans")
     public ResponseEntity<ApiResponse<List<LoanResponse>>> getMyLoans(@AuthenticationPrincipal UserDetails userDetails) {

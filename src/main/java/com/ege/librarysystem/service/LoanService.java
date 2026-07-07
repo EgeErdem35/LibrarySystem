@@ -1,18 +1,18 @@
 package com.ege.librarysystem.service;
 
-import com.ege.librarysystem.dto.AuthorResponse;
-import com.ege.librarysystem.dto.BookResponse;
-import com.ege.librarysystem.dto.LoanResponse;
-import com.ege.librarysystem.dto.UserResponse;
+import com.ege.librarysystem.dto.response.LoanResponse;
 import com.ege.librarysystem.entity.Book;
 import com.ege.librarysystem.entity.Loan;
 import com.ege.librarysystem.entity.LoanStatus;
 import com.ege.librarysystem.entity.User;
 import com.ege.librarysystem.exception.BadRequestException;
 import com.ege.librarysystem.exception.ResourceNotFoundException;
+import com.ege.librarysystem.mapper.LoanMapper;
 import com.ege.librarysystem.repository.BookRepository;
 import com.ege.librarysystem.repository.LoanRepository;
 import com.ege.librarysystem.repository.UserRepository;
+import lombok.RequiredArgsConstructor;
+import org.springframework.lang.NonNull;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -20,6 +20,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 
 @Service
+@RequiredArgsConstructor
 public class LoanService {
 
     private static final int MAX_ACTIVE_LOANS = 3;
@@ -28,15 +29,10 @@ public class LoanService {
     private final LoanRepository loanRepository;
     private final BookRepository bookRepository;
     private final UserRepository userRepository;
-
-    public LoanService(LoanRepository loanRepository, BookRepository bookRepository, UserRepository userRepository) {
-        this.loanRepository = loanRepository;
-        this.bookRepository = bookRepository;
-        this.userRepository = userRepository;
-    }
+    private final LoanMapper loanMapper;
 
     @Transactional
-    public LoanResponse borrowBook(Long bookId, String userEmail) {
+    public LoanResponse borrowBook(@NonNull Long bookId, @NonNull String userEmail) {
         updateOverdueLoans();
 
         User user = findUserByEmail(userEmail);
@@ -71,11 +67,11 @@ public class LoanService {
         bookRepository.save(book);
 
         Loan savedLoan = loanRepository.save(loan);
-        return mapToResponse(savedLoan);
+        return loanMapper.toResponse(savedLoan);
     }
 
     @Transactional
-    public LoanResponse returnBook(Long bookId, String userEmail) {
+    public LoanResponse returnBook(@NonNull Long bookId, @NonNull String userEmail) {
         updateOverdueLoans();
 
         User user = findUserByEmail(userEmail);
@@ -91,17 +87,17 @@ public class LoanService {
         bookRepository.save(loan.getBook());
 
         Loan savedLoan = loanRepository.save(loan);
-        return mapToResponse(savedLoan);
+        return loanMapper.toResponse(savedLoan);
     }
 
     @Transactional
-    public List<LoanResponse> getLoansForUser(String userEmail) {
+    public List<LoanResponse> getLoansForUser(@NonNull String userEmail) {
         updateOverdueLoans();
 
         User user = findUserByEmail(userEmail);
         return loanRepository.findByUserIdOrderByBorrowedAtDesc(user.getId())
                 .stream()
-                .map(this::mapToResponse)
+                .map(loanMapper::toResponse)
                 .toList();
     }
 
@@ -111,7 +107,7 @@ public class LoanService {
 
         return loanRepository.findAllByOrderByBorrowedAtDesc()
                 .stream()
-                .map(this::mapToResponse)
+                .map(loanMapper::toResponse)
                 .toList();
     }
 
@@ -121,7 +117,7 @@ public class LoanService {
 
         return loanRepository.findByStatusOrderByBorrowedAtDesc(LoanStatus.ACTIVE)
                 .stream()
-                .map(this::mapToResponse)
+                .map(loanMapper::toResponse)
                 .toList();
     }
 
@@ -131,7 +127,7 @@ public class LoanService {
 
         return loanRepository.findByStatusAndDueDateBeforeOrderByDueDateAsc(LoanStatus.OVERDUE, LocalDateTime.now())
                 .stream()
-                .map(this::mapToResponse)
+                .map(loanMapper::toResponse)
                 .toList();
     }
 
@@ -145,53 +141,13 @@ public class LoanService {
         loanRepository.saveAll(overdueLoans);
     }
 
-    private User findUserByEmail(String email) {
+    private User findUserByEmail(@NonNull String email) {
         return userRepository.findByEmail(email)
                 .orElseThrow(() -> new ResourceNotFoundException("User not found with email: " + email));
     }
 
-    private Book findBookById(Long bookId) {
+    private Book findBookById(@NonNull Long bookId) {
         return bookRepository.findById(bookId)
                 .orElseThrow(() -> new ResourceNotFoundException("Book not found with id: " + bookId));
-    }
-
-    private LoanResponse mapToResponse(Loan loan) {
-        Book book = loan.getBook();
-        User user = loan.getUser();
-
-        AuthorResponse authorResponse = new AuthorResponse(
-                book.getAuthor().getId(),
-                book.getAuthor().getFirstName(),
-                book.getAuthor().getLastName(),
-                book.getAuthor().getBirthDate(),
-                book.getAuthor().getNationality()
-        );
-
-        BookResponse bookResponse = new BookResponse(
-                book.getId(),
-                book.getTitle(),
-                book.getPublicationYear(),
-                book.getCategory(),
-                book.getAvailable(),
-                book.getPageCount(),
-                authorResponse
-        );
-
-        UserResponse userResponse = new UserResponse(
-                user.getId(),
-                user.getName(),
-                user.getEmail(),
-                user.getRole()
-        );
-
-        return new LoanResponse(
-                loan.getId(),
-                bookResponse,
-                userResponse,
-                loan.getBorrowedAt(),
-                loan.getDueDate(),
-                loan.getReturnedAt(),
-                loan.getStatus()
-        );
     }
 }
